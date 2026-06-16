@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartMove - 로그인</title>
+
+  <style>
+    *{
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body{
+      background:#f4f7fb;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height:100vh;
+    }
+
+    .login-box{
+      background:white;
+      padding:40px;
+      border-radius:12px;
+      width:100%;
+      max-width:360px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+
+    h2{
+      color: #0a2540;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 20px;
+    }
+
+    input{
+      width:100%;
+      padding:12px;
+      margin-top:12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    input:focus {
+      outline: 2px solid #007cf0;
+    }
+
+    button{
+      width:100%;
+      padding:12px;
+      margin-top:20px;
+      background:#007cf0;
+      color:white;
+      border:none;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #005fcc;
+    }
+
+    /* 로그인 <-> 회원가입 전환 링크 스타일 */
+    .switch-mode {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .switch-mode span {
+      color: #007cf0;
+      cursor: pointer;
+      font-weight: bold;
+      text-decoration: underline;
+    }
+
+    /* 처음에는 회원가입 폼을 숨김 처리 */
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-box" id="login-form-box">
+    <h2>로그인</h2>
+    <p class="subtitle">SmartMove 계정으로 로그인하세요.</p>
+
+    <input type="text" id="login-id" placeholder="아이디" onkeypress="if(event.keyCode===13) { handleLogin(); }">
+    <input type="password" id="login-pw" placeholder="비밀번호" onkeypress="if(event.keyCode===13) { handleLogin(); }">
+
+    <button onclick="handleLogin()">로그인</button>
+
+    <div class="switch-mode">
+      아직 계정이 없으신가요? <span onclick="toggleForm('register')">회원가입하기</span>
+    </div>
+  </div>
+
+  <div class="login-box hidden" id="register-form-box">
+    <h2>회원가입</h2>
+    <p class="subtitle">SmartMove의 스마트한 이동을 시작하세요.</p>
+
+    <input type="text" id="reg-id" placeholder="사용할 아이디">
+    <input type="password" id="reg-pw" placeholder="비밀번호 (4자 이상)">
+    <input type="password" id="reg-pw-confirm" placeholder="비밀번호 확인">
+
+    <button onclick="handleRegister()">회원가입 완료</button>
+
+    <div class="switch-mode">
+      이미 계정이 있으신가요? <span onclick="toggleForm('login')">로그인하러 가기</span>
+    </div>
+  </div>
+
+  <script>
+    // [화면 전환 함수] 로그인 <-> 회원가입 창을 부드럽게 교체
+    function toggleForm(mode) {
+      const loginBox = document.getElementById('login-form-box');
+      const registerBox = document.getElementById('register-form-box');
+
+      if (mode === 'register') {
+        loginBox.classList.add('hidden');
+        registerBox.classList.remove('hidden');
+      } else {
+        registerBox.classList.add('hidden');
+        loginBox.classList.remove('hidden');
+      }
+    }
+
+    // [회원가입 핵심 로직]
+    function handleRegister() {
+      const idInput = document.getElementById('reg-id').value.trim();
+      const pwInput = document.getElementById('reg-pw').value;
+      const pwConfirmInput = document.getElementById('reg-pw-confirm').value;
+
+      // 예외 처리 1: 빈칸 검사
+      if (!idInput || !pwInput || !pwConfirmInput) {
+        alert('모든 항목을 입력해 주세요.');
+        return;
+      }
+
+      // 예외 처리 2: 비밀번호 길이 제한
+      if (pwInput.length < 4) {
+        alert('비밀번호는 최소 4자 이상이어야 합니다.');
+        return;
+      }
+
+      // 예외 처리 3: 비밀번호 일치 여부
+      if (pwInput !== pwConfirmInput) {
+        alert('비밀번호 확인이 일치하지 않습니다.');
+        return;
+      }
+
+      // 예외 처리 4: 아이디 중복 체크 (localStorage 데이터 조회)
+      const existingUser = localStorage.getItem(idInput);
+      if (existingUser) {
+        alert('이미 존재하는 아이디입니다. 다른 아이디를 사용해 주세요.');
+        return;
+      }
+
+      // 💾 회원가입 성공: 브라우저에 Key=ID, Value=PW 구조로 영구 저장
+      localStorage.setItem(idInput, pwInput);
+      alert('🎉 회원가입이 완료되었습니다! 로그인해 주세요.');
+      
+      // 가입 폼 초기화 및 로그인 창으로 이동
+      document.getElementById('reg-id').value = "";
+      document.getElementById('reg-pw').value = "";
+      document.getElementById('reg-pw-confirm').value = "";
+      toggleForm('login');
+    }
+
+    // [로그인 핵심 로직]
+    function handleLogin() {
+      const idInput = document.getElementById('login-id').value.trim();
+      const pwInput = document.getElementById('login-pw').value;
+
+      if (!idInput || !pwInput) {
+        alert('아이디와 비밀번호를 모두 입력해 주세요.');
+        return;
+      }
+
+      // 저장소(DB 대용)에서 해당 아이디의 비밀번호 가져오기
+      const savedPassword = localStorage.getItem(idInput);
+
+      if (savedPassword === null) {
+        alert('등록되지 않은 아이디입니다.');
+      } else if (savedPassword !== pwInput) {
+        alert('비밀번호가 일치하지 않습니다.');
+      } else {
+        // 🔑 로그인 성공 시 처리
+        alert(`👋 반갑습니다, ${idInput}님! 로그인이 성공했습니다.`);
+        
+        // 현재 로그인한 사용자의 정보를 세션에 기록 (마이페이지용 데이터)
+        sessionStorage.setItem("currentUser", idInput);
+
+        // 메인 화면으로 이동
+        location.href = "mains.html";
+      }
+    }
+  </script>
+
+</body>
+</html>

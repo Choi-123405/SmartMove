@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartMove - 교통정보</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    *{ margin:0; padding:0; box-sizing:border-box; font-family:Arial, sans-serif; }
+    body{ background:#f4f7fb; color:#333; }
+
+    header{
+      background:#0a2540;
+      color:white;
+      padding:20px 40px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+
+    header h1 a{ font-size:28px; color:white; text-decoration:none; }
+    nav a{ color:white; text-decoration:none; margin-left:20px; font-size:16px; }
+
+    .container{ max-width:1200px; margin:30px auto; padding:0 20px; }
+
+    .search-box{
+      width:100%;
+      max-width:500px;
+      margin:0 auto 30px auto;
+      display:flex;
+      gap:10px;
+    }
+
+    .search-box input{
+      flex:1;
+      padding:12px 15px;
+      border:1px solid #cbd5e1;
+      border-radius:8px;
+      font-size:15px;
+    }
+
+    .search-box button{
+      padding:12px 20px;
+      border:none;
+      background:#007cf0;
+      color:white;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:bold;
+    }
+
+    .dashboard{ display:flex; gap:30px; }
+
+    .info-panel{
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      gap:20px;
+    }
+
+    .box{
+      background:white;
+      padding:22px;
+      border-radius:12px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    .box h2{
+      font-size:18px;
+      color:#0a2540;
+      margin-bottom:15px;
+    }
+
+    .status-list{
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .status-item{
+      padding-bottom:10px;
+      border-bottom:1px solid #edf2f7;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      font-size:14px;
+      cursor:pointer;
+    }
+
+    .status-item:last-child{ border-bottom:none; }
+
+    .badge{
+      padding:4px 8px;
+      border-radius:4px;
+      font-weight:bold;
+      font-size:12px;
+      white-space:nowrap;
+    }
+
+    .badge.good{ background:#dcfce7; color:#16a34a; }
+    .badge.warning{ background:#fef3c7; color:#d97706; }
+    .badge.danger{ background:#fee2e2; color:#ef4444; }
+
+    .map-container{
+      flex:1.8;
+      background:white;
+      border-radius:12px;
+      padding:10px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    #map{
+      width:100%;
+      height:550px;
+      border-radius:8px;
+      position:relative;
+      z-index:1;
+    }
+
+    .back-btn{
+      display:inline-block;
+      margin-top:25px;
+      text-decoration:none;
+      color:#007cf0;
+      font-weight:bold;
+    }
+
+    @media(max-width:900px){
+      .dashboard{ flex-direction:column; }
+      #map{ height:400px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1><a href="mains.html">SmartMove</a></h1>
+  <nav>
+    <a href="traffics.html">교통정보</a>
+    <a href="charging.html">충전소</a>
+    <a href="mypage.html">마이페이지</a>
+  </nav>
+</header>
+
+<div class="container">
+  <div class="search-box">
+    <input
+      type="text"
+      id="address"
+      placeholder="교통 정보를 볼 지역 검색 예: 강남역, 대전역, 부산역"
+      onkeypress="if(event.keyCode===13) searchTrafficPlace();"
+    >
+    <button onclick="searchTrafficPlace()">검색</button>
+  </div>
+
+  <div class="dashboard">
+    <div class="info-panel">
+      <div class="box">
+        <h2>📊 <span id="region-name">서울 중심</span> 실시간 소통정보</h2>
+        <div class="status-list" id="congestion-list">
+          <div class="status-item"><span>교통정보를 불러오는 중입니다.</span></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>⚠️ 교통 안내</h2>
+        <div class="status-list" id="event-list">
+          <div class="status-item"><span>검색 지역의 실제 도로 속도 정보를 표시합니다.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="map-container">
+      <div id="map"></div>
+    </div>
+  </div>
+
+  <a href="mains.html" class="back-btn">← 메인으로 돌아가기</a>
+</div>
+
+<script>
+  const ITS_API_KEY = "YOUR_ITS_API_KEY";
+
+  let map;
+  let trafficLayerGroup;
+  let searchMarkerGroup;
+
+  window.addEventListener("DOMContentLoaded", function() {
+    map = L.map("map").setView([37.5665, 126.9780], 13);
+
+    trafficLayerGroup = L.layerGroup().addTo(map);
+    searchMarkerGroup = L.layerGroup().addTo(map);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    updateRealTrafficData(37.5665, 126.9780, "서울 중심");
+  });
+
+  function searchTrafficPlace() {
+    const addressInput = document.getElementById("address");
+    const keyword = addressInput.value.trim();
+
+    if (!keyword) {
+      alert("검색어를 입력해 주세요.");
+      addressInput.focus();
+      return;
+    }
+
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(keyword)}&limit=1`)
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.length > 0) {
+          const result = data[0];
+          const lat = parseFloat(result.lat);
+          const lon = parseFloat(result.lon);
+          const locationName = result.display_name.split(",")[0];
+
+          map.setView([lat, lon], 13);
+
+          searchMarkerGroup.clearLayers();
+
+          L.marker([lat, lon])
+            .addTo(searchMarkerGroup)
+            .bindPopup(`🔍 <b>${locationName}</b> 검색 위치`)
+            .openPopup();
+
+          updateRealTrafficData(lat, lon, locationName);
+        } else {
+          alert("검색 결과가 없습니다.");
+        }
+      })
+      .catch(() => {
+        alert("장소 검색 중 오류가 발생했습니다.");
+      });
+  }
+
+  function updateRealTrafficData(centerLat, centerLng, placeName) {
+    trafficLayerGroup.clearLayers();
+
+    document.getElementById("region-name").innerText = placeName;
+    document.getElementById("congestion-list").innerHTML =
+      `<div class="status-item"><span>실시간 교통정보를 불러오는 중입니다.</span></div>`;
+    document.getElementById("event-list").innerHTML =
+      `<div class="status-item"><span>잠시만 기다려 주세요.</span></div>`;
+
+    const range = 0.08;
+
+    const minX = centerLng - range;
+    const maxX = centerLng + range;
+    const minY = centerLat - range;
+    const maxY = centerLat + range;
+
+    const url =
+      `https://openapi.its.go.kr:9443/trafficInfo` +
+      `?apiKey=${ITS_API_KEY}` +
+      `&type=all` +
+      `&minX=${minX}` +
+      `&maxX=${maxX}` +
+      `&minY=${minY}` +
+      `&maxY=${maxY}` +
+      `&getType=json`;
+
+    fetch(url)
+      .then(res => res.json())
+      .then(data => {
+        const items = extractTrafficItems(data);
+
+        if (!items || items.length === 0) {
+          document.getElementById("congestion-list").innerHTML =
+            `<div class="status-item"><span>해당 지역의 실시간 교통정보가 없습니다.</span></div>`;
+          document.getElementById("event-list").innerHTML =
+            `<div class="status-item"><span>다른 지역을 검색해 보세요.</span></div>`;
+          return;
+        }
+
+        renderTrafficItems(items.slice(0, 12), centerLat, centerLng);
+      })
+      .catch(error => {
+        console.error(error);
+
+        document.getElementById("congestion-list").innerHTML =
+          `<div class="status-item"><span>실시간 교통정보를 불러오지 못했습니다.</span></div>`;
+
+        document.getElementById("event-list").innerHTML =
+          `<div class="status-item">
+            <span>API 키 또는 CORS 설정을 확인해 주세요.</span>
+          </div>`;
+      });
+  }
+
+  function extractTrafficItems(data) {
+    if (!data) return [];
+
+    if (Array.isArray(data.body?.items)) return data.body.items;
+    if (Array.isArray(data.body?.item)) return data.body.item;
+    if (Array.isArray(data.response?.body?.items)) return data.response.body.items;
+    if (Array.isArray(data.response?.body?.items?.item)) return data.response.body.items.item;
+    if (Array.isArray(data.items)) return data.items;
+    if (Array.isArray(data.trafficInfo)) return data.trafficInfo;
+
+    return [];
+  }
+
+  function renderTrafficItems(items, centerLat, centerLng) {
+    const congestionList = document.getElementById("congestion-list");
+    const eventList = document.getElementById("event-list");
+
+    congestionList.innerHTML = "";
+    eventList.innerHTML = "";
+
+    items.forEach((item, index) => {
+      const roadName =
+        item.roadName ||
+        item.roadname ||
+        item.ROAD_NAME ||
+        item.routeName ||
+        "도로명 없음";
+
+      const startName =
+        item.startNodeName ||
+        item.startname ||
+        item.START_NODE_NAME ||
+        item.fromNodeName ||
+        "시점";
+
+      const endName =
+        item.endNodeName ||
+        item.endname ||
+        item.END_NODE_NAME ||
+        item.toNodeName ||
+        "종점";
+
+      const speed = Number(
+        item.speed ||
+        item.avgSpeed ||
+        item.AVG_SPEED ||
+        item.SPEED ||
+        0
+      );
+
+      const status = getTrafficStatus(speed);
+
+      const markerLat = centerLat + ((index % 4) - 1.5) * 0.008;
+      const markerLng = centerLng + (Math.floor(index / 4) - 1) * 0.008;
+
+      const marker = L.circleMarker([markerLat, markerLng], {
+        radius: 8,
+        color: status.color,
+        fillColor: status.color,
+        fillOpacity: 0.8
+      }).addTo(trafficLayerGroup);
+
+      marker.bindPopup(`
+        <div style="font-family:sans-serif; min-width:190px;">
+          <h4 style="margin-bottom:6px; color:${status.color};">
+            ${status.icon} ${status.text}
+          </h4>
+          <p style="font-size:12px; margin:3px 0;"><b>${roadName}</b></p>
+          <p style="font-size:12px; margin:3px 0;">${startName} → ${endName}</p>
+          <p style="font-size:12px; margin:3px 0;">평균 속도: <b>${speed} km/h</b></p>
+        </div>
+      `);
+
+      const html = `
+        <div class="status-item" onclick="focusMarker(${markerLat}, ${markerLng})">
+          <div>
+            <strong style="display:block; color:#0a2540;">${roadName}</strong>
+            <span style="font-size:12px; color:#666;">
+              ${startName} → ${endName}<br>
+              평균 속도 ${speed} km/h
+            </span>
+          </div>
+          <span class="badge ${status.badgeClass}">${status.text}</span>
+        </div>
+      `;
+
+      if (status.badgeClass === "danger") {
+        eventList.innerHTML += html;
+      } else {
+        congestionList.innerHTML += html;
+      }
+    });
+
+    if (congestionList.innerHTML.trim() === "") {
+      congestionList.innerHTML =
+        `<div class="status-item"><span>원활한 구간 정보가 없습니다.</span></div>`;
+    }
+
+    if (eventList.innerHTML.trim() === "") {
+      eventList.innerHTML =
+        `<div class="status-item"><span>심각한 정체 구간은 없습니다.</span></div>`;
+    }
+  }
+
+  function getTrafficStatus(speed) {
+    if (speed === 0) {
+      return {
+        text: "정보없음",
+        badgeClass: "warning",
+        color: "#d97706",
+        icon: "⚠️"
+      };
+    }
+
+    if (speed < 20) {
+      return {
+        text: "정체",
+        badgeClass: "danger",
+        color: "#ef4444",
+        icon: "🔴"
+      };
+    }
+
+    if (speed < 40) {
+      return {
+        text: "서행",
+        badgeClass: "warning",
+        color: "#f59e0b",
+        icon: "🟠"
+      };
+    }
+
+    return {
+      text: "원활",
+      badgeClass: "good",
+      color: "#16a34a",
+      icon: "🟢"
+    };
+  }
+
+  function focusMarker(lat, lng) {
+    map.setView([lat, lng], 15);
+  }
+</script>
+
+</body>
+</html>

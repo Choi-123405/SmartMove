@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartMove - 마이페이지</title>
+
+  <style>
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family:Arial, sans-serif;
+    }
+
+    body{
+      background:#f4f7fb;
+    }
+
+    header{
+      background:#0a2540;
+      color:white;
+      padding:20px 40px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+
+    header a{
+      color:white;
+      text-decoration:none;
+    }
+
+    header nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .logout-btn {
+      background: #ef4444;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .container{
+      max-width:1200px;
+      margin:40px auto;
+      padding:0 20px;
+    }
+
+    /* 프로필 영역 */
+    .profile{
+      background:white;
+      border-radius:15px;
+      padding:30px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.05);
+      display:flex;
+      align-items:center;
+      gap:30px;
+      margin-bottom:30px;
+    }
+
+    .profile-img{
+      width:100px;
+      height:100px;
+      border-radius:50%;
+      background:#dfefff;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      font-size:35px;
+      color:#007cf0;
+    }
+
+    .profile-info h2{
+      margin-bottom:8px;
+      color:#0a2540;
+    }
+
+    .profile-info p{
+      color:#666;
+      margin-bottom:4px;
+      font-size:14px;
+    }
+
+    /* 기능 대시보드 그리드 */
+    .dashboard{
+      display:grid;
+      grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+      gap:25px;
+    }
+
+    .card{
+      background:white;
+      padding:25px;
+      border-radius:15px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    .card h3{
+      margin-bottom:15px;
+      color:#007cf0;
+      border-bottom: 2px solid #f4f7fb;
+      padding-bottom: 8px;
+    }
+
+    /* 컴포넌트 스타일 */
+    .input-group {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 15px;
+    }
+
+    .card input, .card select {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .card button {
+      padding: 8px 12px;
+      background: #007cf0;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .card button:hover {
+      background: #005fcc;
+    }
+
+    .data-list {
+      list-style: none;
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 13px;
+    }
+
+    .data-list li {
+      padding: 8px;
+      background: #f8fafc;
+      margin-bottom: 6px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .delete-btn {
+      background: none !important;
+      color: #ef4444 !important;
+      padding: 0 !important;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    footer{
+      background:#0a2540;
+      color:white;
+      text-align:center;
+      padding:20px;
+      margin-top:50px;
+    }
+
+    @media(max-width:768px){
+      .profile{ flex-direction:column; text-align:center; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1><a href="mains.html">SmartMove</a></h1>
+    <nav>
+      <a href="mains.html">홈으로</a>
+      <a href="traffics.html">교통정보</a>
+      <a href="charging.html">충전소</a>
+      <button class="logout-btn" onclick="handleLogout()">로그아웃</button>
+    </nav>
+  </header>
+
+  <div class="container">
+
+    <section class="profile">
+      <div class="profile-img">👤</div>
+      <div class="profile-info">
+        <h2 id="user-title">사용자 님</h2>
+        <p id="user-email">이메일 : 로드 중...</p>
+        <p>계정 상태: <span style="color:#22c55e; font-weight:bold;">정회원 (전기차 오너)</span></p>
+      </div>
+    </section>
+
+    <section class="dashboard">
+
+      <div class="card">
+        <h3>⭐ 즐겨찾는 충전소</h3>
+        <div class="input-group">
+          <input type="text" id="bookmark-input" placeholder="충전소 직접 입력 등록">
+          <button onclick="addBookmark()">추가</button>
+        </div>
+        <ul class="data-list" id="bookmark-list">
+          </ul>
+      </div>
+
+      <div class="card">
+        <h3>🚗 내 차량 정보 관리</h3>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label style="font-size:12px; color:#666;">차량 모델</label>
+            <input type="text" id="car-model" placeholder="예: 아이오닉 6, EV6">
+          </div>
+          <div>
+            <label style="font-size:12px; color:#666;">충전 타입 선택</label>
+            <select id="car-charge-type">
+              <option value="DC콤보 (7핀)">DC콤보 (7핀 - 국내 표준)</option>
+              <option value="DC차데모">DC차데모</option>
+              <option value="AC3상">AC3상</option>
+              <option value="테슬라 NACS">테슬라 NACS</option>
+            </select>
+          </div>
+          <button onclick="saveCarInfo()" style="width:100%;">차량 정보 저장</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⏱️ 최근 검색 및 이동 내역</h3>
+        <p style="font-size:12px; color:#999; margin-bottom:10px;">플랫폼 내 주소 검색 히스토리</p>
+        <ul class="data-list" id="history-list">
+          </ul>
+        <button onclick="clearHistory()" style="background:#64748b; font-size:12px; padding:6px 10px; margin-top:10px;">내역 전체 삭제</button>
+      </div>
+
+      <div class="card">
+        <h3>🔒 비밀번호 안전 변경</h3>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <input type="password" id="current-pw" placeholder="현재 비밀번호">
+          <input type="password" id="new-pw" placeholder="새로운 비밀번호 (4자 이상)">
+          <button onclick="changePassword()" style="background:#0a2540;">비밀번호 변경 적용</button>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <footer>
+    <p>© 2026 SmartMove | 스마트 모빌리티 플랫폼</p>
+  </footer>
+
+  <script>
+    let currentUser = "";
+
+    window.addEventListener('DOMContentLoaded', function() {
+      // 1. 세션 안전 검사 규칙 적용
+      currentUser = sessionStorage.getItem("currentUser");
+
+      if (!currentUser) {
+        alert("🔒 로그인이 필요한 페이지입니다. 로그인 화면으로 이동합니다.");
+        location.href = "login.html";
+        return;
+      }
+
+      // 2. 헤더 및 프로필에 텍스트 주입
+      document.getElementById("user-title").innerText = `${currentUser} 님`;
+      document.getElementById("user-email").innerText = `이메일 : ${currentUser}@smartmove.com`;
+
+      // 3. 연동 데이터 3대 가동 장치 실행
+      loadBookmarks();
+      loadCarInfo();
+      loadHistory();
+    });
+
+    // ================= [1번 기능: 즐겨찾기 동기화 전용 엔진] =================
+    function loadBookmarks() {
+      const bList = document.getElementById("bookmark-list");
+      bList.innerHTML = "";
+      
+      // 타 페이지 공유 데이터 저장소 읽기
+      const saved = JSON.parse(localStorage.getItem(`${currentUser}_bookmarks`)) || [];
+      
+      if(saved.length === 0) {
+        bList.innerHTML = "<li style='color:#ccc; justify-content:center;'>등록된 즐겨찾기가 없습니다.</li>";
+        return;
+      }
+
+      saved.forEach((item, index) => {
+        bList.innerHTML += `
+          <li>
+            <span>⚡ ${item}</span>
+            <button class="delete-btn" onclick="deleteBookmark(${index})">삭제</button>
+          </li>
+        `;
+      });
+    }
+
+    function addBookmark() {
+      const input = document.getElementById("bookmark-input");
+      const value = input.value.trim();
+      if(!value) return alert("충전소 이름을 입력해 주세요.");
+
+      const saved = JSON.parse(localStorage.getItem(`${currentUser}_bookmarks`)) || [];
+      if(saved.includes(value)) return alert("이미 등록된 충전소입니다.");
+
+      saved.push(value);
+      localStorage.setItem(`${currentUser}_bookmarks`, JSON.stringify(saved));
+      
+      input.value = "";
+      loadBookmarks();
+    }
+
+    function deleteBookmark(index) {
+      const saved = JSON.parse(localStorage.getItem(`${currentUser}_bookmarks`)) || [];
+      saved.splice(index, 1);
+      localStorage.setItem(`${currentUser}_bookmarks`, JSON.stringify(saved));
+      loadBookmarks();
+    }
+
+    // ================= [2번 기능: 내 차량 정보] =================
+    function loadCarInfo() {
+      const carData = JSON.parse(localStorage.getItem(`${currentUser}_car`)) || { model: "", type: "DC콤보 (7핀)" };
+      document.getElementById("car-model").value = carData.model;
+      document.getElementById("car-charge-type").value = carData.type;
+    }
+
+    function saveCarInfo() {
+      const model = document.getElementById("car-model").value.trim();
+      const type = document.getElementById("car-charge-type").value;
+
+      if(!model) return alert("차량 모델명을 입력하세요.");
+
+      const carData = { model: model, type: type };
+      localStorage.setItem(`${currentUser}_car`, JSON.stringify(carData));
+      alert("🚗 내 차량 정보가 성공적으로 업데이트되었습니다.");
+    }
+
+    // ================= [3번 기능: 메인/충전소 검색 기록 연동] =================
+    function loadHistory() {
+      const hList = document.getElementById("history-list");
+      hList.innerHTML = "";
+      
+      // 메인/충전소 페이지에서 유저가 밀어넣은 동적 배열 데이터 불러오기
+      const saved = JSON.parse(localStorage.getItem(`${currentUser}_history`)) || [];
+      
+      if(saved.length === 0) {
+        hList.innerHTML = "<li style='color:#ccc; justify-content:center;'>검색 이용 내역이 없습니다.</li>";
+        return;
+      }
+
+      saved.forEach(item => {
+        hList.innerHTML += `<li><span>🔍 ${item}</span></li>`;
+      });
+    }
+
+    function clearHistory() {
+      if(confirm("검색 및 이동 로그를 전부 삭제하시겠습니까?")) {
+        localStorage.setItem(`${currentUser}_history`, JSON.stringify([]));
+        loadHistory();
+      }
+    }
+
+    // ================= [4번 기능: 패스워드 원격 교체] =================
+    function changePassword() {
+      const currentPw = document.getElementById("current-pw").value;
+      const newPw = document.getElementById("new-pw").value;
+
+      if(!currentPw || !newPw) return alert("빈칸을 모두 채워주세요.");
+      if(newPw.length < 4) return alert("새 비밀번호는 4자 이상이어야 합니다.");
+
+      // login.html 원천 DB 호출
+      const realSavedPw = localStorage.getItem(currentUser);
+
+      if(realSavedPw !== currentPw) {
+        alert("현재 기존 비밀번호가 틀렸습니다.");
+        return;
+      }
+
+      localStorage.setItem(currentUser, newPw);
+      alert("🔒 비밀번호가 변경되었습니다. 다음 로그인부터 적용됩니다.");
+      document.getElementById("current-pw").value = "";
+      document.getElementById("new-pw").value = "";
+    }
+
+    // 로그아웃
+    function handleLogout() {
+      if (confirm("로그아웃 하시겠습니까?")) {
+        sessionStorage.removeItem("currentUser");
+        alert("안전하게 로그아웃 되었습니다.");
+        location.href = "login.html";
+      }
+    }
+  </script>
+
+</body>
+</html>

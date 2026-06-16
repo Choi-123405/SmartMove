@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartMove - 전기차 충전소 찾기</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:Arial, sans-serif; }
+    body { background:#f4f7fb; }
+
+    header {
+      background:#0a2540;
+      color:white;
+      padding:20px 40px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+
+    header a { color:white; text-decoration:none; }
+
+    nav { display:flex; gap:20px; }
+
+    .search-box {
+      width:90%;
+      max-width:600px;
+      margin:30px auto 10px auto;
+      display:flex;
+      gap:10px;
+    }
+
+    .search-box input {
+      flex:1;
+      padding:15px;
+      border:1px solid #cbd5e1;
+      border-radius:8px;
+      font-size:16px;
+    }
+
+    .search-box button {
+      padding:15px 25px;
+      border:none;
+      background:#007cf0;
+      color:white;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:bold;
+    }
+
+    #map {
+      width:90%;
+      height:600px;
+      margin:20px auto;
+      border-radius:15px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    .back-link {
+      display:block;
+      text-align:center;
+      margin-bottom:30px;
+      color:#007cf0;
+      text-decoration:none;
+      font-weight:bold;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1><a href="mains.html">SmartMove</a></h1>
+  <nav>
+    <a href="mains.html">홈</a>
+    <a href="traffics.html">교통정보</a>
+    <a href="mypage.html">마이페이지</a>
+  </nav>
+</header>
+
+<div class="search-box">
+  <input
+    type="text"
+    id="address"
+    placeholder="도시/역 입력 예: 서울역, 부산역, 제주공항"
+    onkeypress="if(event.keyCode===13) searchStations();"
+  >
+  <button onclick="searchStations()">검색</button>
+</div>
+
+<div id="map"></div>
+
+<a href="mains.html" class="back-link">← 메인 화면으로 이동</a>
+
+<script>
+  const map = L.map("map").setView([36.5, 127.8], 7);
+  const stationLayerGroup = L.layerGroup().addTo(map);
+  let currentUser = sessionStorage.getItem("currentUser");
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  const evIcon = L.icon({
+    iconUrl: "https://cdn-icons-png.flaticon.com/512/684/684908.png",
+    iconSize: [34, 34],
+    iconAnchor: [17, 34],
+    popupAnchor: [0, -34]
+  });
+
+  const globalChargingStations = [
+    { name:"강남역 서초공영 충전소", lat:37.4979, lng:127.0276, type:"급속/완속" },
+    { name:"서울역 광장 주차장 충전소", lat:37.5547, lng:126.9708, type:"초급속" },
+    { name:"홍대입구역 공영충전소", lat:37.5575, lng:126.9244, type:"급속" },
+    { name:"잠실역 공영주차장 충전소", lat:37.5132, lng:127.1001, type:"급속/완속" },
+
+    { name:"수원역 공영주차장 충전소", lat:37.2657, lng:127.0001, type:"급속" },
+    { name:"성남시청 전기차 충전소", lat:37.4201, lng:127.1262, type:"급속/완속" },
+    { name:"고양시청 전기차 충전소", lat:37.6584, lng:126.8320, type:"완속" },
+
+    { name:"인천시청 전기차 충전소", lat:37.4563, lng:126.7052, type:"급속" },
+    { name:"송도 센트럴파크 충전소", lat:37.3925, lng:126.6380, type:"급속/완속" },
+
+    { name:"대전역 동광장 주차장 충전소", lat:36.3323, lng:127.4342, type:"초급속" },
+    { name:"대전시청 전기차 충전소", lat:36.3504, lng:127.3845, type:"급속" },
+
+    { name:"대구역 공영주차장 충전소", lat:35.8759, lng:128.5961, type:"급속" },
+    { name:"동대구역 전기차 충전소", lat:35.8797, lng:128.6286, type:"초급속" },
+
+    { name:"부산역 북항 주차장 충전소", lat:35.1152, lng:129.0422, type:"급속/완속" },
+    { name:"해운대역 전기차 충전소", lat:35.1631, lng:129.1608, type:"급속" },
+
+    { name:"광주송정역 전기차 충전소", lat:35.1379, lng:126.7916, type:"급속" },
+    { name:"광주시청 전기차 충전소", lat:35.1601, lng:126.8514, type:"완속" },
+
+    { name:"울산시청 전기차 충전소", lat:35.5395, lng:129.3114, type:"급속" },
+    { name:"세종시청 전기차 충전소", lat:36.4800, lng:127.2890, type:"급속/완속" },
+
+    { name:"춘천역 전기차 충전소", lat:37.8845, lng:127.7178, type:"급속" },
+    { name:"강릉역 전기차 충전소", lat:37.7645, lng:128.8995, type:"급속" },
+
+    { name:"청주시청 전기차 충전소", lat:36.6424, lng:127.4890, type:"완속" },
+    { name:"천안아산역 전기차 충전소", lat:36.7946, lng:127.1045, type:"급속" },
+
+    { name:"전주역 전기차 충전소", lat:35.8499, lng:127.1618, type:"급속" },
+    { name:"목포역 전기차 충전소", lat:34.7910, lng:126.3862, type:"급속" },
+    { name:"여수엑스포역 전기차 충전소", lat:34.7520, lng:127.7484, type:"급속" },
+
+    { name:"포항역 전기차 충전소", lat:36.0710, lng:129.3420, type:"급속" },
+    { name:"경주시청 전기차 충전소", lat:35.8562, lng:129.2247, type:"완속" },
+
+    { name:"창원시청 전기차 충전소", lat:35.2279, lng:128.6811, type:"급속" },
+    { name:"진주시청 전기차 충전소", lat:35.1800, lng:128.1076, type:"완속" },
+
+    { name:"제주공항 전기차 충전소", lat:33.5113, lng:126.4928, type:"급속" },
+    { name:"서귀포시청 전기차 충전소", lat:33.2541, lng:126.5601, type:"급속/완속" }
+  ];
+
+  showAllStations();
+
+  function showAllStations() {
+    stationLayerGroup.clearLayers();
+
+    globalChargingStations.forEach(station => {
+      addStationMarker(station);
+    });
+  }
+
+  function searchStations() {
+    const keyword = document.getElementById("address").value.trim();
+
+    if (!keyword) {
+      alert("검색어를 입력해 주세요.");
+      return;
+    }
+
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(keyword)}&limit=1`)
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.length > 0) {
+          const lat = parseFloat(data[0].lat);
+          const lon = parseFloat(data[0].lon);
+
+          map.setView([lat, lon], 13);
+          showNearbyStations(lat, lon);
+        } else {
+          alert("검색 결과가 없습니다.");
+        }
+      })
+      .catch(() => {
+        alert("검색 중 오류가 발생했습니다.");
+      });
+  }
+
+  function showNearbyStations(centerLat, centerLng) {
+    stationLayerGroup.clearLayers();
+
+    let found = false;
+
+    globalChargingStations.forEach(station => {
+      const distance = getDistance(centerLat, centerLng, station.lat, station.lng);
+
+      if (distance <= 20) {
+        found = true;
+        addStationMarker(station);
+      }
+    });
+
+    if (!found) {
+      alert("반경 20km 내 등록된 전기차 충전소가 없습니다.");
+    }
+  }
+
+  function addStationMarker(station) {
+    const marker = L.marker([station.lat, station.lng], {
+      icon: evIcon
+    }).addTo(stationLayerGroup);
+
+    marker.bindPopup(`
+      <div style="font-family:sans-serif; min-width:170px;">
+        <h4 style="color:#007cf0;">⚡ ${station.name}</h4>
+        <p style="font-size:12px; margin:6px 0;">
+          타입: <b>${station.type}</b>
+        </p>
+        <button
+          onclick="addBookmarkDirect('${station.name}')"
+          style="
+            background:#0a2540;
+            color:white;
+            border:none;
+            padding:7px 8px;
+            font-size:12px;
+            border-radius:4px;
+            cursor:pointer;
+            width:100%;
+          ">
+          ⭐ 즐겨찾기 등록
+        </button>
+      </div>
+    `);
+  }
+
+  function getDistance(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = deg2rad(lat2 - lat1);
+    const dLng = deg2rad(lng2 - lng1);
+
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(deg2rad(lat1)) *
+      Math.cos(deg2rad(lat2)) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+    return R * c;
+  }
+
+  function deg2rad(deg) {
+    return deg * (Math.PI / 180);
+  }
+
+  function addBookmarkDirect(stationName) {
+    if (!currentUser) {
+      alert("🔒 로그인이 필요한 기능입니다. 로그인 페이지로 이동합니다.");
+      location.href = "login.html";
+      return;
+    }
+
+    let bookmarks = JSON.parse(localStorage.getItem(`${currentUser}_bookmarks`)) || [];
+
+    if (bookmarks.includes(stationName)) {
+      alert("이미 즐겨찾기에 등록된 충전소입니다.");
+      return;
+    }
+
+    bookmarks.push(stationName);
+    localStorage.setItem(`${currentUser}_bookmarks`, JSON.stringify(bookmarks));
+
+    alert(`⭐ [${stationName}]이(가) 내 마이페이지 즐겨찾기에 등록되었습니다.`);
+  }
+</script>
+
+</body>
+</html>
